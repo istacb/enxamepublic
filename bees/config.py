@@ -200,6 +200,7 @@ def load_config(args: Any | None = None) -> BeeConfig:
         "BEE_DATA_DIR": ("data_dir", Path),
         "BEE_ALLOW_WEB": ("allow_web", lambda x: x.lower() == "true"),
         "BEE_OFFLINE_MODE": ("offline_mode", lambda x: x.lower() == "true"),
+        "ENXAME_OFFLINE_MODE": ("offline_mode", lambda x: x.lower() == "true"),
         "BEE_SHARED_SECRET": ("shared_secret", str),
         "BEE_LOG_LEVEL": ("log_level", str),
         "BEE_CONFIDENCE_ENXAME": ("confidence_threshold_enxame", float),

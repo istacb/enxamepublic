@@ -104,6 +104,36 @@ echo -e "${C_GREEN}Função do node: ${NODE_ROLE}${C_RESET}"
 echo ""
 
 # ---------------------------------------------------------------------------
+# PASSO 4: Modo offline
+# ---------------------------------------------------------------------------
+echo -e "${C_BLUE}>>> PASSO 4/6: Modo Offline${C_RESET}"
+echo ""
+echo "Deseja ativar o MODO OFFLINE? (Apenas rede local, sem chamadas externas)"
+echo "  [s] Sim - 100% offline: sem mDNS externo, sem web_fallback, sem download automático"
+echo "  [n] Não - permite descoberta mDNS local e fallback web se necessário"
+read -r -p "Opção (s/n) [padrão: s]: " OFFLINE_MODE
+OFFLINE_MODE="${OFFLINE_MODE:-s}"
+OFFLINE_MODE_LOWER="$(echo "$OFFLINE_MODE" | tr '[:upper:]' '[:lower:]')"
+if [ "$OFFLINE_MODE_LOWER" = "s" ] || [ "$OFFLINE_MODE_LOWER" = "sim" ] || [ "$OFFLINE_MODE_LOWER" = "y" ] || [ "$OFFLINE_MODE_LOWER" = "yes" ]; then
+    ENABLE_OFFLINE="true"
+else
+    ENABLE_OFFLINE="false"
+fi
+echo ""
+if [ "$ENABLE_OFFLINE" = "true" ]; then
+    echo -e "${C_GREEN}Modo Offline: ATIVADO${C_RESET}"
+else
+    echo -e "${C_YELLOW}Modo Offline: DESATIVADO${C_RESET}"
+fi
+echo ""
+
+# ---------------------------------------------------------------------------
+# PASSO 5: Preparar diretórios e copiar código
+# ---------------------------------------------------------------------------
+echo -e "${C_BLUE}>>> PASSO 5/7: Instalando arquivos${C_RESET}"
+echo ""
+
+# ---------------------------------------------------------------------------
 # PASSO 4: Preparar diretórios e copiar código
 # ---------------------------------------------------------------------------
 echo -e "${C_BLUE}>>> PASSO 4/6: Instalando arquivos${C_RESET}"
@@ -140,10 +170,10 @@ chmod +x "$INSTALL_DIR/api/install/node_role_setup.py"
 echo "  ✓ Permissões configuradas"
 
 # ---------------------------------------------------------------------------
-# PASSO 5: Criar arquivo .env
+# PASSO 6: Criar arquivo .env
 # ---------------------------------------------------------------------------
 echo ""
-echo -e "${C_BLUE}>>> PASSO 5/6: Configuração (.env)${C_RESET}"
+echo -e "${C_BLUE}>>> PASSO 6/7: Configuração (.env)${C_RESET}"
 echo ""
 
 ENV_FILE="$CONFIG_DIR/.env"
@@ -159,6 +189,7 @@ ENXAME_DATA_PATH=$DATA_DIR
 ENXAME_LOG_PATH=$LOG_DIR
 ENXAME_NODE_ROLE=$NODE_ROLE
 OLLAMA_URL=http://localhost:11434
+ENXAME_OFFLINE_MODE=$ENABLE_OFFLINE
 EOF
     echo "  ✓ Arquivo .env criado em $ENV_FILE"
 fi
@@ -173,10 +204,10 @@ if [ ! -f "$DB_PATH" ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# PASSO 6: Serviço systemd (segundo plano + boot) e atalho da área de trabalho
+# PASSO 7: Serviço systemd (segundo plano + boot) e atalho da área de trabalho
 # ---------------------------------------------------------------------------
 echo ""
-echo -e "${C_BLUE}>>> PASSO 6/6: Serviço em segundo plano e atalho${C_RESET}"
+echo -e "${C_BLUE}>>> PASSO 7/7: Serviço em segundo plano e atalho${C_RESET}"
 echo ""
 
 SERVICE_FILE="/etc/systemd/system/enxame.service"
@@ -261,7 +292,7 @@ cat > "$INSTALL_DIR/api/install/enxame-desktop" <<EOFDESKTOP
 #!/bin/bash
 # =============================================================================
 # ENXAME - Atalho da Área de Trabalho
-# Ao duplo-clicar: inicia/reinicia o kernel Enxame (porta 8765, Web UI)
+# Ao duplo-clicar: inicia/reinicia a Abelha Enxame (porta 8765, Web UI)
 # e abre o navegador. Se já estiver rodando, apenas abre o navegador.
 # =============================================================================
 set -e
@@ -276,7 +307,7 @@ if [ -z "$ENV_FILE" ]; then
     ENV_FILE="/etc/enxame/.env"
 fi
 
-# Porta da Web UI (kernel evoluído, servida por run_enxame.py)
+# Porta da Web UI (Abelha standalone, servida por bees.cli)
 PORT="8765"
 URL="http://localhost:\${PORT}/"
 
@@ -294,11 +325,14 @@ elif command -v google-chrome &>/dev/null; then
     BROWSER="google-chrome"
 fi
 
-# Se o kernel não estiver rodando, inicia em segundo plano (nohup)
-if ! pgrep -f "run_enxame.py" >/dev/null 2>&1; then
-    echo "Iniciando o Enxame em segundo plano (Web UI em $URL)..."
-    nohup /usr/bin/env python3 "$INSTALL_DIR/run_enxame.py" \
-        --no-browser >"$INSTALL_DIR/enxame-nohup.log" 2>&1 &
+# Se a Abelha não estiver rodando, inicia em segundo plano (nohup)
+if ! pgrep -f "bees.cli start" >/dev/null 2>&1; then
+    echo "Iniciando a Abelha Enxame em segundo plano (Web UI em \$URL)..."
+    cd "\$INSTALL_DIR"
+    nohup /usr/bin/env python3 -m bees.cli start \
+        --data-dir "/var/lib/enxame/data" \
+        --config "\$ENV_FILE" \
+        >"\$INSTALL_DIR/enxame-nohup.log" 2>&1 &
     # Aguarda ficar pronto (até 30s)
     for i in \$(seq 1 30); do
         if curl -s --max-time 1 http://localhost:\${PORT}/health >/dev/null 2>&1; then
@@ -307,14 +341,14 @@ if ! pgrep -f "run_enxame.py" >/dev/null 2>&1; then
         sleep 1
     done
 else
-    echo "Enxame já está rodando em segundo plano."
+    echo "Abelha Enxame já está rodando em segundo plano."
 fi
 
 # Abre o navegador na Web UI
 if command -v "\$BROWSER" &>/dev/null; then
     "\$BROWSER" "\$URL" &
 else
-    echo "Não foi possível detectar um navegador. Acesse manualmente: $URL"
+    echo "Não foi possível detectar um navegador. Acesse manualmente: \$URL"
 fi
 
 exit 0

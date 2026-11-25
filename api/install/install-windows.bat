@@ -67,7 +67,7 @@ echo.
 :: ---------------------------------------------------------------------------
 :: PASSO 3: Funcao do node
 :: ---------------------------------------------------------------------------
-echo >>> PASSO 3/6: Funcao do node
+echo >>> PASSO 3/7: Funcao do node
 echo.
 echo Qual a funcao inicial deste node?
 echo   [1] Juiz         - orquestracao, validacao e auditoria (porta 7700)
@@ -85,9 +85,29 @@ echo [OK] Funcao do node: %NODE_ROLE%
 echo.
 
 :: ---------------------------------------------------------------------------
-:: PASSO 4: Instalar arquivos
+:: PASSO 4: Modo Offline
 :: ---------------------------------------------------------------------------
-echo >>> PASSO 4/6: Instalando arquivos
+echo >>> PASSO 4/7: Modo Offline
+echo.
+echo Deseja ativar o MODO OFFLINE? (Apenas rede local, sem chamadas externas)
+echo   [s] Sim - 100%% offline: sem mDNS externo, sem web_fallback, sem download automatico
+echo   [n] Nao - permite descoberta mDNS local e fallback web se necessario
+set /p OFFLINE_MODE="Opcao (s/n) [padrao: s]: "
+if "!OFFLINE_MODE!"=="" set OFFLINE_MODE=s
+echo.
+if /I "!OFFLINE_MODE!"=="s" (
+    set ENABLE_OFFLINE=true
+    echo [OK] Modo Offline: ATIVADO
+) else (
+    set ENABLE_OFFLINE=false
+    echo [OK] Modo Offline: DESATIVADO
+)
+echo.
+
+:: ---------------------------------------------------------------------------
+:: PASSO 5: Instalar arquivos
+:: ---------------------------------------------------------------------------
+echo >>> PASSO 5/7: Instalando arquivos
 echo.
 if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
 echo Copiando arquivos do Enxame para %INSTALL_DIR%...
@@ -109,10 +129,10 @@ echo        Logs:    %LOG_DIR%
 echo        Config:  %CONFIG_DIR%
 
 :: ---------------------------------------------------------------------------
-:: PASSO 5: Criar .env
+:: PASSO 6: Criar .env
 :: ---------------------------------------------------------------------------
 echo.
-echo >>> PASSO 5/6: Configuracao (.env)
+echo >>> PASSO 6/7: Configuracao (.env)
 echo.
 set ENV_FILE=%CONFIG_DIR%\.env
 if exist "%ENV_FILE%" (
@@ -126,6 +146,7 @@ if exist "%ENV_FILE%" (
     echo ENXAME_LOG_PATH=%LOG_DIR% >> "%ENV_FILE%"
     echo ENXAME_NODE_ROLE=%NODE_ROLE% >> "%ENV_FILE%"
     echo OLLAMA_URL=http://localhost:11434 >> "%ENV_FILE%"
+    echo ENXAME_OFFLINE_MODE=%ENABLE_OFFLINE% >> "%ENV_FILE%"
     echo [OK] Arquivo .env criado em %ENV_FILE%
 )
 
@@ -136,10 +157,10 @@ if not exist "%DB_PATH%" (
 )
 
 :: ---------------------------------------------------------------------------
-:: PASSO 6: Servico (segundo plano) e atalho da area de trabalho
+:: PASSO 7: Servico (segundo plano) e atalho da area de trabalho
 :: ---------------------------------------------------------------------------
 echo.
-echo >>> PASSO 6/6: Servico em segundo plano e atalho
+echo >>> PASSO 7/7: Servico em segundo plano e atalho
 echo.
 
 set SERVICE_NAME=Enxame
@@ -180,11 +201,12 @@ echo if "!INSTALL_DIR!"=="" set INSTALL_DIR=C:\Program Files\Enxame >> "%INSTALL
 echo if "!ENV_FILE!"=="" set ENV_FILE=%APPDATA%\Enxame\Config\.env >> "%INSTALL_DIR%\api\install\enxame-desktop.bat"
 echo set PORT=8765 >> "%INSTALL_DIR%\api\install\enxame-desktop.bat"
 echo set URL=http://localhost:!PORT!/ >> "%INSTALL_DIR%\api\install\enxame-desktop.bat"
-echo echo Verificando se o Enxame esta em segundo plano... >> "%INSTALL_DIR%\api\install\enxame-desktop.bat"
-echo tasklist /FI "IMAGENAME eq python.exe" | findstr /i "python" >nul || ( >> "%INSTALL_DIR%\api\install\enxame-desktop.bat"
-echo     echo Iniciando o Enxame em segundo plano... >> "%INSTALL_DIR%\api\install\enxame-desktop.bat"
-echo     start /B "" python "!INSTALL_DIR!\run_enxame.py" --no-browser >> "%INSTALL_DIR%\api\install\enxame-desktop.bat"
-echo     timeout /t 5 /nobreak >nul >> "%INSTALL_DIR%\api\install\enxame-desktop.bat"
+echo echo Verificando se a Abelha Enxame esta em segundo plano... >> "%INSTALL_DIR%\api\install\enxame-desktop.bat"
+echo tasklist /FI "IMAGENAME eq python.exe" /FI "WINDOWTITLE eq *bees.cli*" ^| findstr /i "python" >nul 2^>nul || ( >> "%INSTALL_DIR%\api\install\enxame-desktop.bat"
+echo     echo Iniciando a Abelha Enxame em segundo plano... >> "%INSTALL_DIR%\api\install\enxame-desktop.bat"
+echo     cd /d "!INSTALL_DIR!" >> "%INSTALL_DIR%\api\install\enxame-desktop.bat"
+echo     start /B "" python -m bees.cli start --data-dir "%APPDATA%\Enxame\data" --config "!ENV_FILE!" >> "%INSTALL_DIR%\api\install\enxame-desktop.bat"
+echo     timeout /t 5 /nobreak ^>nul >> "%INSTALL_DIR%\api\install\enxame-desktop.bat"
 echo ) >> "%INSTALL_DIR%\api\install\enxame-desktop.bat"
 echo echo Abrindo o navegador em !URL! >> "%INSTALL_DIR%\api\install\enxame-desktop.bat"
 echo start "" "!URL!" >> "%INSTALL_DIR%\api\install\enxame-desktop.bat"

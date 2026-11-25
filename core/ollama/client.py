@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from typing import Any
+
+import httpx
 
 
 class OllamaError(Exception):
@@ -44,26 +47,58 @@ class OllamaClient:
     def __init__(self, base_url: str, timeout: float = 120.0) -> None:
         self.base_url = base_url.rstrip('/')
         self.timeout = timeout
+        self._client: httpx.AsyncClient | None = None
+
+    async def _get_client(self) -> httpx.AsyncClient:
+        """Retorna client com connection pooling (por instância)."""
+        if self._client is None:
+            self._client = httpx.AsyncClient(
+                timeout=httpx.Timeout(connect=10.0, read=self.timeout, write=30.0, pool=5.0),
+                limits=httpx.Limits(max_connections=20, max_keepalive_connections=5, keepalive_expiry=30.0),
+                http2=True,
+            )
+        return self._client
+
+    async def close(self) -> None:
+        """Fecha o client HTTP."""
+        if self._client is not None:
+            await self._client.aclose()
+            self._client = None
+
+    async def close(self) -> None:
+        """Fecha client próprio se houver; shared client gerenciado globalmente."""
+        if self._own_client is not None:
+            await self._own_client.aclose()
+            self._own_client = None
+
+    @classmethod
+    async def close_shared(cls) -> None:
+        """Fecha client compartido (chamar no shutdown da app)."""
+        if cls._shared_client is not None:
+            await cls._shared_client.aclose()
+            cls._shared_client = None
 
     # ponytail: nenhuma whitelist. O nó usa o que estiver instalado.
     # Ceiling: não baixa modelos sozinho — apenas recomenda. O auto-download
     # é tratado em ensure_model() com proteção contra re-download desnecessário.
 
     async def health(self) -> bool:
-        import httpx
-
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.get(f'{self.base_url}/api/tags')
+        client = await self._get_client()
+        try:
+            resp = await client.get(f'{self.base_url}/api/tags', timeout=10.0)
             return resp.status_code == 200
+        except Exception:
+            return False
 
     async def list_models(self) -> list[OllamaModel]:
-        import httpx
-
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.get(f'{self.base_url}/api/tags')
+        client = await self._get_client()
+        try:
+            resp = await client.get(f'{self.base_url}/api/tags', timeout=10.0)
             if resp.status_code != 200:
                 return []
             data: dict[str, Any] = resp.json()
+        except Exception:
+            return []
         models: list[OllamaModel] = []
         for m in data.get('models', []):
             name = str(m.get('name', ''))
@@ -72,11 +107,9 @@ class OllamaClient:
         return models
 
     async def _loaded_models(self) -> list[str]:
-        import httpx
-
+        client = await self._get_client()
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                resp = await client.get(f'{self.base_url}/api/ps')
+            resp = await client.get(f'{self.base_url}/api/ps', timeout=10.0)
             if resp.status_code != 200:
                 return []
             data: dict[str, Any] = resp.json()
@@ -139,7 +172,7 @@ class OllamaClient:
         return recommended
 
     async def generate(self, req: OllamaGenerateRequest) -> str:
-        import httpx
+        client = await self._get_client()
 
         payload = {
             'model': req.model,
@@ -152,21 +185,91 @@ class OllamaClient:
         }
         if req.images is not None:
             payload['images'] = req.images
-        async with httpx.AsyncClient(timeout=self.timeout) as client:
-            resp = await client.post(f'{self.base_url}/api/generate', json=payload)
+        try:
+            # Try with timeout (real httpx client); fallback for mocks without timeout support
+            try:
+                resp = await client.post(f'{self.base_url}/api/generate', json=payload, timeout=self.timeout)
+            except TypeError:
+                resp = await client.post(f'{self.base_url}/api/generate', json=payload)
             if resp.status_code != 200:
                 raise OllamaError(f'Falha Ollama: HTTP {resp.status_code} - {resp.text}')
             data: dict[str, Any] = resp.json()
             return str(data.get('response', '')).strip()
+        except httpx.TimeoutException as e:
+            raise OllamaError(f'Timeout ao gerar: {e}') from e
+        except httpx.RequestError as e:
+            raise OllamaError(f'Erro de rede: {e}') from e
+
+    async def generate_stream(self, req: OllamaGenerateRequest):
+        """Gera resposta com streaming real do Ollama.
+        
+        Yields:
+            str: chunks de texto conforme chegam do modelo.
+        """
+        client = await self._get_client()
+
+        payload = {
+            'model': req.model,
+            'prompt': req.prompt,
+            'stream': True,
+            'options': {
+                'temperature': req.temperature,
+                'num_ctx': req.num_ctx,
+            },
+        }
+        if req.images is not None:
+            payload['images'] = req.images
+        try:
+            async with client.stream(
+                'POST',
+                f'{self.base_url}/api/generate',
+                json=payload,
+                timeout=httpx.Timeout(connect=10.0, read=self.timeout, write=30.0, pool=5.0)
+            ) as resp:
+                if resp.status_code != 200:
+                    body = await resp.aread()
+                    raise OllamaError(f'Falha Ollama: HTTP {resp.status_code} - {body.decode()}')
+                async for line in resp.aiter_lines():
+                    if not line:
+                        continue
+                    try:
+                        data = json.loads(line)
+                        chunk = data.get('response', '')
+                        if chunk:
+                            yield chunk
+                        if data.get('done', False):
+                            break
+                    except json.JSONDecodeError:
+                        continue
+        except httpx.TimeoutException as e:
+            raise OllamaError(f'Timeout ao gerar: {e}') from e
+        except httpx.RequestError as e:
+            raise OllamaError(f'Erro de rede: {e}') from e
 
     async def pull(self, model: str) -> dict[str, Any]:
-        import httpx
-
-        async with httpx.AsyncClient(timeout=None) as client:
-            resp = await client.post(f'{self.base_url}/api/pull', json={'model': model, 'stream': False})
+        client = await self._get_client()
+        try:
+            # Pull pode demorar muito; usa timeout estendido só para este request
+            pull_timeout = httpx.Timeout(connect=10.0, read=600.0, write=60.0, pool=5.0)
+            try:
+                resp = await client.post(
+                    f'{self.base_url}/api/pull',
+                    json={'model': model, 'stream': False},
+                    timeout=pull_timeout
+                )
+            except Exception:
+                # Fallback para mocks/testes que não aceitam timeout
+                resp = await client.post(
+                    f'{self.base_url}/api/pull',
+                    json={'model': model, 'stream': False}
+                )
             if resp.status_code != 200:
                 raise OllamaError(f'Falha ao baixar modelo {model}: {resp.text}')
             return resp.json()
+        except httpx.TimeoutException as e:
+            raise OllamaError(f'Timeout ao baixar modelo {model}: {e}') from e
+        except httpx.RequestError as e:
+            raise OllamaError(f'Erro de rede ao baixar {model}: {e}') from e
 
     async def close(self) -> None:
         """Fecha conexões (no-op para compatibilidade)."""

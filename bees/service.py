@@ -27,6 +27,7 @@ import aiohttp
 
 from core.exp.admin_access import admin_access_allowed
 from core.exp.security import EXPSecurity
+from core.machine import get_machine_snapshot
 
 from .protocol.envelope import BeeEnvelope
 from .protocol.handler import BeeProtocolHandler
@@ -127,25 +128,34 @@ class BeeService:
         self._handler.register_handler(BeeMessageType.PEER_LOST, self._handle_peer_lost)
 
     async def _process_chat_task(self, task_id: str, prompt: str, queue: asyncio.Queue) -> None:
-        """Processa query e envia tokens via queue para SSE."""
+        """Processa query e envia tokens via queue para SSE com streaming real."""
         try:
             # Enviar evento start
             await queue.put({"event": "start", "task_id": task_id, "node_id": self.node_id, "role": "worker"})
 
-            # Processar query com streaming
+            # Processar query - usa LOCAL -> ENXAME -> WEB -> MODELO
             result = await self.process_query(prompt)
             answer = result.get("answer", "")
             source = result.get("source", "local")
             confidence = result.get("confidence", 0.0)
 
-            # Simular streaming token por token (ou palavra por palavra)
-            # Em produção, isso viria do modelo com streaming real
-            words = answer.split()
-            for i, word in enumerate(words):
-                token = word + (" " if i < len(words) - 1 else "")
-                await queue.put({"event": "token", "task_id": task_id, "content": token})
-                # Pequeno delay para simular streaming
-                await asyncio.sleep(0.03)
+            # Se a fonte for "model", usar streaming real do Ollama
+            if source == "model" and self._librarian:
+                system_prompt = (
+                    "Você é a Abelha do sistema Enxame. "
+                    "Responda em português brasileiro técnico e objetivo. "
+                    "Use seu conhecimento de treinamento. "
+                    "Se não souber, diga honestamente que não tem informação suficiente."
+                )
+                async for chunk in self._librarian.generate_stream(prompt, system_prompt=system_prompt, temperature=0.3):
+                    await queue.put({"event": "token", "task_id": task_id, "content": chunk})
+                    # Sem sleep artificial - backpressure natural do queue
+            else:
+                # Para outras fontes (local, enxame, web), enviar palavra por palavra sem delay artificial
+                words = answer.split()
+                for i, word in enumerate(words):
+                    token = word + (" " if i < len(words) - 1 else "")
+                    await queue.put({"event": "token", "task_id": task_id, "content": token})
 
             # Enviar evento final
             await queue.put({
@@ -475,6 +485,12 @@ class BeeService:
                 "offline_mode": self.config.offline_mode,
             })
 
+        # Machine info endpoint (localhost only)
+        async def machine_info(request: Request) -> Response:
+            """Retorna snapshot completo do estado da máquina (apenas localhost)."""
+            snapshot = await get_machine_snapshot()
+            return web.json_response(snapshot.to_dict())
+
         # Query endpoint (processa LOCAL -> ENXAME -> WEB)
         async def query(request: Request) -> Response:
             try:
@@ -600,6 +616,7 @@ class BeeService:
                 return web.json_response({"error": str(e)}, status=500)
 
         app.router.add_get("/health", health)
+        app.router.add_get("/api/v1/machine", machine_info)
         app.router.add_get("/api/v1/status", status)
         app.router.add_post("/api/v1/query", query)
         app.router.add_get("/api/v1/capabilities", capabilities)
@@ -935,7 +952,14 @@ class BeeService:
                 for p in peers
             ]})
 
+        # Machine info endpoint (localhost only)
+        async def machine_info(request: Request) -> Response:
+            """Retorna snapshot completo do estado da máquina (apenas localhost)."""
+            snapshot = await get_machine_snapshot()
+            return web.json_response(snapshot.to_dict())
+
         app.router.add_get("/health", health)
+        app.router.add_get("/api/v1/machine", machine_info)
         app.router.add_post("/api/v1/query", query)
         app.router.add_get("/api/v1/capabilities", capabilities)
         app.router.add_get("/api/v1/cluster", cluster_status)

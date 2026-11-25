@@ -79,7 +79,7 @@ echo ""
 # ---------------------------------------------------------------------------
 # PASSO 3: Perguntar role do node
 # ---------------------------------------------------------------------------
-echo -e "${C_BLUE}>>> PASSO 3/6: Função do node${C_RESET}"
+echo -e "${C_BLUE}>>> PASSO 3/7: Função do node${C_RESET}"
 echo ""
 echo "Qual a função inicial deste node?"
 echo "  [1] Juiz         - orquestração, validação e auditoria (porta 7700)"
@@ -100,9 +100,33 @@ echo -e "${C_GREEN}Função do node: ${NODE_ROLE}${C_RESET}"
 echo ""
 
 # ---------------------------------------------------------------------------
-# PASSO 4: Preparar diretórios e copiar código
+# PASSO 4: Modo Offline
 # ---------------------------------------------------------------------------
-echo -e "${C_BLUE}>>> PASSO 4/6: Instalando arquivos${C_RESET}"
+echo -e "${C_BLUE}>>> PASSO 4/7: Modo Offline${C_RESET}"
+echo ""
+echo "Deseja ativar o MODO OFFLINE? (Apenas rede local, sem chamadas externas)"
+echo "  [s] Sim - 100% offline: sem mDNS externo, sem web_fallback, sem download automático"
+echo "  [n] Não - permite descoberta mDNS local e fallback web se necessário"
+read -r -p "Opção (s/n) [padrão: s]: " OFFLINE_MODE
+OFFLINE_MODE="${OFFLINE_MODE:-s}"
+OFFLINE_MODE_LOWER="$(echo "$OFFLINE_MODE" | tr '[:upper:]' '[:lower:]')"
+if [ "$OFFLINE_MODE_LOWER" = "s" ] || [ "$OFFLINE_MODE_LOWER" = "sim" ] || [ "$OFFLINE_MODE_LOWER" = "y" ] || [ "$OFFLINE_MODE_LOWER" = "yes" ]; then
+    ENABLE_OFFLINE="true"
+else
+    ENABLE_OFFLINE="false"
+fi
+echo ""
+if [ "$ENABLE_OFFLINE" = "true" ]; then
+    echo -e "${C_GREEN}Modo Offline: ATIVADO${C_RESET}"
+else
+    echo -e "${C_YELLOW}Modo Offline: DESATIVADO${C_RESET}"
+fi
+echo ""
+
+# ---------------------------------------------------------------------------
+# PASSO 5: Preparar diretórios e copiar código
+# ---------------------------------------------------------------------------
+echo -e "${C_BLUE}>>> PASSO 5/7: Instalando arquivos${C_RESET}"
 echo ""
 
 mkdir -p "$INSTALL_DIR"
@@ -126,10 +150,10 @@ echo "       Logs:    $LOG_DIR"
 echo "       Config:  $CONFIG_DIR"
 
 # ---------------------------------------------------------------------------
-# PASSO 5: Criar arquivo .env
+# PASSO 6: Criar arquivo .env
 # ---------------------------------------------------------------------------
 echo ""
-echo -e "${C_BLUE}>>> PASSO 5/6: Configuração (.env)${C_RESET}"
+echo -e "${C_BLUE}>>> PASSO 6/7: Configuração (.env)${C_RESET}"
 echo ""
 
 ENV_FILE="$CONFIG_DIR/.env"
@@ -145,6 +169,7 @@ ENXAME_DATA_PATH=$DATA_DIR
 ENXAME_LOG_PATH=$LOG_DIR
 ENXAME_NODE_ROLE=$NODE_ROLE
 OLLAMA_URL=http://localhost:11434
+ENXAME_OFFLINE_MODE=$ENABLE_OFFLINE
 EOF
     echo "  ✓ Arquivo .env criado em $ENV_FILE"
 fi
@@ -160,10 +185,10 @@ if [ ! -f "$DB_PATH" ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# PASSO 6: LaunchAgent (segundo plano + boot) e atalho da área de trabalho
+# PASSO 7: LaunchAgent (segundo plano + boot) e atalho da área de trabalho
 # ---------------------------------------------------------------------------
 echo ""
-echo -e "${C_BLUE}>>> PASSO 6/6: Serviço em segundo plano e atalho${C_RESET}"
+echo -e "${C_BLUE}>>> PASSO 7/7: Serviço em segundo plano e atalho${C_RESET}"
 echo ""
 
 case "$NODE_ROLE" in
@@ -259,28 +284,23 @@ ENV_FILE="$ENV_FILE"
 PORT="8765"
 URL="http://localhost:\${PORT}/"
 
-# Se o LaunchAgent não estiver rodando, inicia
-if command -v launchctl &>/dev/null; then
-    if ! su - "$REAL_USER" -c "launchctl list com.enxame.app 2>/dev/null | grep -q com.enxame.app"; then
-        echo "Iniciando o Enxame em segundo plano..."
-        su - "$REAL_USER" -c "launchctl start com.enxame.app 2>/dev/null || true" || true
-        for i in \$(seq 1 30); do
-            if curl -s --max-time 1 "http://localhost:\${PORT}/health" >/dev/null 2>&1; then
-                break
-            fi
-            sleep 1
-        done
-    fi
+# Se a Abelha não estiver rodando, inicia
+if ! pgrep -f "bees.cli start" >/dev/null 2>&1; then
+    echo "Iniciando a Abelha Enxame em segundo plano (Web UI em \$URL)..."
+    cd "\$INSTALL_DIR"
+    nohup /usr/bin/env python3 -m bees.cli start \
+        --data-dir "$REAL_HOME/Library/Application Support/Enxame/data" \
+        --config "\$ENV_FILE" \
+        >"\$LOG_DIR/enxame-nohup.log" 2>&1 &
+    # Aguarda ficar pronto (até 30s)
+    for i in \$(seq 1 30); do
+        if curl -s --max-time 1 "http://localhost:\${PORT}/health" >/dev/null 2>&1; then
+            break
+        fi
+        sleep 1
+    done
 else
-    if ! pgrep -f "run_enxame.py" >/dev/null 2>&1; then
-        nohup /usr/bin/python3 "$INSTALL_DIR/run_enxame.py" --no-browser >"$LOG_DIR/enxame-nohup.log" 2>&1 &
-        for i in \$(seq 1 30); do
-            if curl -s --max-time 1 "http://localhost:\${PORT}/health" >/dev/null 2>&1; then
-                break
-            fi
-            sleep 1
-        done
-    fi
+    echo "Abelha Enxame já está rodando em segundo plano."
 fi
 
 open "\$URL"

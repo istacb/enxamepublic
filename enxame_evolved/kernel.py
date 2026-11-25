@@ -83,6 +83,7 @@ class EnxameKernel:
         self.load = 0.0
         self._running = False
         self._tasks: list[asyncio.Task] = []
+        self._ws_connections: set[web.WebSocketResponse] = set()
 
     async def start(self) -> None:
         """Inicializa todo o Enxame Evoluído com servidor HTTP unificado."""
@@ -321,6 +322,16 @@ class EnxameKernel:
         self._http_app.router.add_get("/", dashboard)
         self._http_app.router.add_get("/dashboard", dashboard)
 
+        # Painel remoto estilo JARVIS (arquivo único, sem recurso externo)
+        async def painel(request: Request) -> Response:
+            painel_path = templates_dir / "painel.html"
+            if painel_path.exists():
+                html = painel_path.read_text(encoding="utf-8")
+                return web.Response(text=html, content_type="text/html; charset=utf-8")
+            return web.Response(text="Painel não disponível", content_type="text/plain")
+
+        self._http_app.router.add_get("/painel", painel)
+
     async def _start_unified_http_server(self) -> None:
         """Inicia servidor HTTP unificado."""
         self._http_runner = web.AppRunner(self._http_app)
@@ -330,11 +341,19 @@ class EnxameKernel:
         logger.info(f"HTTP Server unificado iniciado em {self.config.host}:{self.config.port}")
 
     async def _handle_websocket(self, request: Request) -> web.WebSocketResponse:
-        """WebSocket para updates em tempo real."""
-        ws = web.WebSocketResponse()
+        """WebSocket para updates em tempo real com heartbeat e autenticação."""
+        # Verificar autenticação via query param ou header
+        token = request.query.get("token") or request.headers.get("X-Painel-Token")
+        if self.config.shared_secret and token != self.config.shared_secret:
+            return web.Response(status=401, text="Unauthorized")
+        
+        ws = web.WebSocketResponse(heartbeat=30.0)  # aiohttp built-in heartbeat
         await ws.prepare(request)
         
-        # Adicionar à lista de conexões (simplificado)
+        # Registrar conexão
+        self._ws_connections.add(ws)
+        logger.debug(f"WebSocket conectado. Total: {len(self._ws_connections)}")
+        
         try:
             # Enviar status inicial
             status = await self.get_system_status()
@@ -346,14 +365,36 @@ class EnxameKernel:
                         data = json.loads(msg.data)
                         if data.get("type") == "ping":
                             await ws.send_json({"type": "pong"})
+                        elif data.get("type") == "subscribe":
+                            # Futuro: subscrição a tópicos específicos
+                            pass
                     except Exception:
                         pass
                 elif msg.type == web.WSMsgType.ERROR:
                     logger.error(f"WebSocket error: {ws.exception()}")
+                    break
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.error(f"WebSocket exception: {e}")
         finally:
-            pass
+            self._ws_connections.discard(ws)
+            logger.debug(f"WebSocket desconectado. Total: {len(self._ws_connections)}")
         
         return ws
+
+    async def broadcast_ws(self, message: dict) -> None:
+        """Envia mensagem para todas as conexões WebSocket ativas."""
+        if not self._ws_connections:
+            return
+        dead = set()
+        for ws in self._ws_connections:
+            try:
+                await ws.send_json(message)
+            except Exception:
+                dead.add(ws)
+        for ws in dead:
+            self._ws_connections.discard(ws)
 
     # =========================================================================
     # Callbacks de Descoberta
@@ -381,11 +422,14 @@ class EnxameKernel:
             try:
                 # Atualizar load
                 self._update_load()
-                # Verificar peers
+                # Verificar peers (o discovery já tem seu próprio health monitor loop)
                 if self._discovery:
-                    await self._discovery.cleanup_stale_peers()
+                    await self._discovery._check_peer_health()
                 # Health check componentes
                 await self._component_health_check()
+                # Broadcast status para WebSocket clients
+                status = await self.get_system_status()
+                await self.broadcast_ws({"type": "status", "data": status})
             except Exception as e:
                 logger.error(f"Erro no health loop: {e}")
             await asyncio.sleep(30)

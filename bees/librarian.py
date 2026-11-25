@@ -434,7 +434,7 @@ class LocalBeeLibrarian:
         max_tokens: int = 500,
         temperature: float = 0.7,
     ) -> dict[str, Any]:
-        """Geração direta via modelo local."""
+        """Geração direta via modelo local (não-streaming)."""
         full_prompt = f"{system_prompt}\n\n{prompt}" if system_prompt else prompt
         try:
             response = await self.ollama.generate(
@@ -449,6 +449,32 @@ class LocalBeeLibrarian:
         except Exception as e:
             logger.error(f"Erro na geração: {e}")
             return {"generation": f"Erro: {e}", "model": self.model}
+
+    async def generate_stream(
+        self,
+        prompt: str,
+        system_prompt: str | None = None,
+        temperature: float = 0.7,
+    ):
+        """Geração com streaming real do Ollama.
+        
+        Yields:
+            str: chunks de texto conforme chegam do modelo.
+        """
+        full_prompt = f"{system_prompt}\n\n{prompt}" if system_prompt else prompt
+        try:
+            async for chunk in self.ollama.generate_stream(
+                OllamaGenerateRequest(
+                    model=self.model,
+                    prompt=full_prompt,
+                    temperature=temperature,
+                    num_ctx=4096,
+                )
+            ):
+                yield chunk
+        except Exception as e:
+            logger.error(f"Erro na geração streaming: {e}")
+            yield f"Erro: {e}"
 
     async def analyze_image(
         self,

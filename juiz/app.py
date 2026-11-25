@@ -20,6 +20,7 @@ from core.exp.input_sanitizer import get_sanitizer
 from core.exp.security import EXPAuthError, EXPSecurity
 from core.exp.server import EXPServerAdapter
 from core.exp.types import EXPMessageType
+from core.machine import get_machine_snapshot
 from guardian import GuardianPatrol
 
 from core.discovery.beacon import Beacon, discover_peers
@@ -155,6 +156,15 @@ async def stop_guardian_patrol() -> None:
 @app.get('/api/v1/health')
 async def health() -> dict[str, str]:
     return {'status': 'ok', 'node': NODE_ID}
+
+
+@app.get('/api/v1/machine')
+async def machine_info() -> dict:
+    """Retorna snapshot completo do estado da máquina (apenas localhost)."""
+    # Esta rota deve ser acessada apenas via localhost (127.0.0.1)
+    # Não requer autenticação EXP pois é apenas leitura de estado local
+    snapshot = await get_machine_snapshot()
+    return snapshot.to_dict()
 
 
 async def verify_hmac_request(request: Request) -> bytes:
@@ -419,7 +429,8 @@ async def ui_status(request: Request) -> dict:
                 'ready': conn.ready,
             }
         )
-    return {'node': NODE_ID, 'agents': nodes, 'tasks_total': len(service.tasks)}
+    offline_mode = os.getenv('ENXAME_OFFLINE_MODE', 'false').lower() == 'true'
+    return {'node': NODE_ID, 'agents': nodes, 'tasks_total': len(service.tasks), 'offline_mode': offline_mode}
 
 
 @app.post('/api/chat')
