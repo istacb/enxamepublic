@@ -13,11 +13,25 @@ logger = logging.getLogger(__name__)
 
 
 def _has_avx2() -> bool:
-    """Verifica se CPU suporta AVX2."""
+    """Verifica se CPU suporta AVX2 (Linux + Windows)."""
+    import platform
     try:
-        with open('/proc/cpuinfo', 'r') as f:
-            content = f.read()
-        return 'avx2' in content.lower()
+        if platform.system() == 'Windows':
+            import subprocess
+            try:
+                result = subprocess.run(
+                    ['wmic', 'cpu', 'get', 'Capabilities'],
+                    capture_output=True, text=True, timeout=5
+                )
+                if result.returncode == 0 and 'avx2' in result.stdout.lower():
+                    return True
+            except Exception:
+                pass
+            return False
+        else:
+            with open('/proc/cpuinfo', 'r') as f:
+                content = f.read()
+            return 'avx2' in content.lower()
     except Exception:
         return False
 

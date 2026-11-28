@@ -90,18 +90,18 @@ class AgentProfileManager:
             "complexity_handling": "medium",
         },
         "coder": {
-            "name": "Programador",
-            "description": "Especialista em desenvolvimento de software",
-            "domain": "technical",
-            "capabilities": ["rag", "vector_search", "code_analysis", "code_generation"],
-            "required_models": ["codellama", "deepseek-coder", "qwen2.5-coder"],
-            "preferred_models": ["qwen2.5-coder:7b", "deepseek-coder:6.7b"],
-            "tools": ["code", "search", "terminal", "git"],
-            "system_prompt": "Você é um engenheiro de software sênior. Escreva código limpo, testável e bem documentado. Siga boas práticas e padrões da indústria.",
-            "temperature": 0.2,
-            "complexity_handling": "complex",
-            "multimodal": False,
-        },
+                    "name": "Programador",
+                    "description": "Especialista em desenvolvimento de software",
+                    "domain": "technical",
+                    "capabilities": ["rag", "vector_search", "code_analysis", "code_generation"],
+                    "required_models": [],
+                    "preferred_models": ["qwen2.5-coder:7b", "deepseek-coder:6.7b", "codellama:7b", "llama3.2:3b", "llama3.1:8b"],
+                    "tools": ["code", "search", "terminal", "git"],
+                    "system_prompt": "Você é um engenheiro de software sênior. Escreva código limpo, testável e bem documentado. Siga boas práticas e padrões da indústria.",
+                    "temperature": 0.2,
+                    "complexity_handling": "complex",
+                    "multimodal": False,
+                },
         "researcher": {
             "name": "Pesquisador",
             "description": "Especialista em pesquisa e análise de informações",
@@ -134,27 +134,29 @@ class AgentProfileManager:
             "multimodal": True,
         },
         "legal": {
-            "name": "Jurídico",
-            "description": "Especialista em direito e conformidade",
-            "domain": "legal",
-            "capabilities": ["legal_research", "contract_analysis", "compliance"],
-            "required_models": ["legal-llm"],
-            "tools": ["search", "document", "citation"],
-            "system_prompt": "Você é um advogado especializado. Forneça análises jurídicas precisas, cite legislação e jurisprudência relevantes.",
-            "temperature": 0.1,
-            "complexity_handling": "complex",
-        },
+                    "name": "Jurídico",
+                    "description": "Especialista em direito e conformidade",
+                    "domain": "legal",
+                    "capabilities": ["legal_research", "contract_analysis", "compliance"],
+                    "required_models": [],
+                    "preferred_models": ["llama3.2:3b", "llama3.1:8b", "mistral:7b"],
+                    "tools": ["search", "document", "citation"],
+                    "system_prompt": "Você é um advogado especializado. Forneça análises jurídicas precisas, cite legislação e jurisprudência relevantes.",
+                    "temperature": 0.1,
+                    "complexity_handling": "complex",
+                },
         "medical": {
-            "name": "Médico",
-            "description": "Especialista em saúde e medicina",
-            "domain": "medical",
-            "capabilities": ["medical_knowledge", "symptom_analysis", "literature_review"],
-            "required_models": ["medllama", "biomistral"],
-            "tools": ["search", "pubmed", "clinical"],
-            "system_prompt": "Você é um médico. Forneça informações médicas baseadas em evidências, sempre recomende consulta profissional.",
-            "temperature": 0.1,
-            "complexity_handling": "complex",
-        },
+                    "name": "Médico",
+                    "description": "Especialista em saúde e medicina",
+                    "domain": "medical",
+                    "capabilities": ["medical_knowledge", "symptom_analysis", "literature_review"],
+                    "required_models": [],
+                    "preferred_models": ["llama3.2:3b", "llama3.1:8b", "mistral:7b"],
+                    "tools": ["search", "pubmed", "clinical"],
+                    "system_prompt": "Você é um médico. Forneça informações médicas baseadas em evidências, sempre recomende consulta profissional.",
+                    "temperature": 0.1,
+                    "complexity_handling": "complex",
+                },
         "architect": {
             "name": "Arquiteto",
             "description": "Especialista em arquitetura de sistemas e software",
@@ -225,21 +227,20 @@ class AgentProfileManager:
         return []
 
     async def _sync_with_available_models(self) -> None:
-        """Sincroniza perfis com modelos disponíveis."""
-        available = set(self._get_available_models())
-        
-        for profile in self._profiles.values():
-            # Verificar required_models
-            missing_required = [m for m in profile.required_models if m not in available]
-            if missing_required:
-                logger.warning(f"Perfil {profile.profile_id} requer modelos indisponíveis: {missing_required}")
-            
-            # Ajustar preferred_models para disponíveis
-            profile.preferred_models = [m for m in profile.preferred_models if m in available]
-            if not profile.preferred_models and available:
-                profile.preferred_models = [list(available)[0]]
+            """Sincroniza perfis com modelos disponíveis."""
+            available = set(self._get_available_models())
 
-    async def _load_custom_profiles(self) -> None:
+            if not available:
+                logger.warning("Nenhum modelo disponível no Ollama local. Perfis usarão fallback.")
+                return
+
+            for profile in self._profiles.values():
+                # Ajustar preferred_models para disponíveis
+                profile.preferred_models = [m for m in profile.preferred_models if m in available]
+                if not profile.preferred_models and available:
+                    profile.preferred_models = [list(available)[0]]
+
+        async def _load_custom_profiles(self) -> None:
         """Carrega perfis customizados do disco."""
         for profile_file in self._profile_dir.glob("*.json"):
             try:

@@ -152,6 +152,12 @@ body {
   z-index: var(--z-canvas-bg);
   pointer-events: none;
   overflow: hidden;
+  opacity: 1;
+  transition: opacity var(--transition-base);
+}
+.canvas-layers.hidden {
+  opacity: 0;
+  pointer-events: none;
 }
 .hive-canvas {
   position: absolute;
@@ -162,6 +168,16 @@ body {
 }
 #hive-bg { z-index: var(--z-canvas-bg); }
 #hive-fg { z-index: var(--z-canvas-fg); }
+
+/* Views sem animação de fundo */
+.tabpanel.no-canvas-bg ~ .canvas-layers,
+body[data-view="inventario"] .canvas-layers,
+body[data-view="saude"] .canvas-layers,
+body[data-view="memoria"] .canvas-layers,
+body[data-view="conhecimento"] .canvas-layers {
+  opacity: 0;
+  pointer-events: none;
+}
 
 /* ---- Topbar ---- */
 .topbar {
@@ -287,6 +303,7 @@ body {
   height: 100%;
   min-height: 0;
   overflow: hidden;
+  position: relative;
 }
 
 /* Sidebar collapses by updating the grid column via JS */
@@ -304,14 +321,20 @@ body {
   background: var(--bg-elevated);
   border-right: 1px solid var(--border);
   overflow-y: auto;
+  overflow-x: hidden;
   z-index: var(--z-sidebar);
   transition: width var(--transition-base), min-width var(--transition-base), max-width var(--transition-base);
+  position: relative;
 }
 .sidebar.collapsed {
   width: var(--sidebar-w-collapsed);
   min-width: var(--sidebar-w-collapsed);
   max-width: var(--sidebar-w-collapsed);
+  overflow: visible;
 }
+.sidebar.collapsed .panel { display: none; }
+.sidebar.collapsed .sidebar-header { justify-content: center; }
+.sidebar.collapsed .sidebar-header h2 { display: none; }
 .sidebar-header {
   display: flex;
   align-items: center;

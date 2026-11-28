@@ -10,12 +10,38 @@ logger = logging.getLogger(__name__)
 
 
 def _has_avx2() -> bool:
-    """Verifica se CPU suporta AVX2."""
+    """Verifica se CPU suporta AVX2 (Linux + Windows)."""
+    import platform
     try:
-        # Verifica flags do CPU
-        with open('/proc/cpuinfo', 'r') as f:
-            content = f.read()
-        return 'avx2' in content.lower()
+        if platform.system() == 'Windows':
+            # Windows: usa wmic ou verifica variável de ambiente
+            import subprocess
+            try:
+                # Tenta via wmic
+                result = subprocess.run(
+                    ['wmic', 'cpu', 'get', 'Capabilities'],
+                    capture_output=True, text=True, timeout=5
+                )
+                if result.returncode == 0 and 'avx2' in result.stdout.lower():
+                    return True
+            except Exception:
+                pass
+            # Fallback: verifica se Python foi compilado com suporte a AVX2
+            # ou se há flags conhecidas
+            try:
+                import os
+                # Alguns Python builds expõem isso
+                if hasattr(os, 'cpu_count'):
+                    # Heurística: CPUs modernas (últimos ~8 anos) geralmente têm AVX2
+                    pass
+            except Exception:
+                pass
+            return False
+        else:
+            # Linux/macOS: /proc/cpuinfo
+            with open('/proc/cpuinfo', 'r') as f:
+                content = f.read()
+            return 'avx2' in content.lower()
     except Exception:
         return False
 

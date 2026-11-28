@@ -480,39 +480,39 @@ class TaskOrchestrator:
         }
 
     async def _create_execution_plan(self, task: Task, profile: AgentProfile) -> ExecutionPlan:
-        analysis = task.context.get("analysis", {})
-        complexity = analysis.get("complexity", "medium")
-        requires_multimodal = bool(analysis.get("requires_multimodal", False))
+            analysis = task.context.get("analysis", {})
+            complexity = analysis.get("complexity", "medium")
+            requires_multimodal = bool(analysis.get("requires_multimodal", False))
 
-        delegation_targets: list[str] = []
-        # 1. Consultar catálogo global do Bibliotecário primeiro (roteamento direcionado por tópico)
-        catalog = getattr(self.kernel, "global_catalog", None)
-        if catalog and task.message:
-            for nid in catalog.find_candidate_nodes(task.message, exclude_node=getattr(self.kernel, "node_id", None)):
-                if self._peer_available(nid) and nid not in delegation_targets:
-                    delegation_targets.append(nid)
+            delegation_targets: list[str] = []
+            # 1. Consultar catálogo global do Bibliotecário primeiro (roteamento direcionado por tópico)
+            catalog = getattr(self.kernel, "global_catalog", None)
+            if catalog and task.message:
+                for nid in catalog.find_candidate_nodes(task.message, exclude_node_id=getattr(self.kernel, "node_id", None)):
+                    if self._peer_available(nid) and nid not in delegation_targets:
+                        delegation_targets.append(nid)
 
-        # 2. Complementar com peers descobertos por capacidade
-        if getattr(profile, "peer_delegation", True) and self.discovery:
-            for cap in getattr(profile, "capabilities", []):
-                peers = self.discovery.get_peers_by_capability(cap)
-                for peer in peers:
-                    if (
-                        peer.node_id not in delegation_targets
-                        and getattr(peer, "_reliability_score", 1.0) > 0.7
-                        and self._peer_available(peer.node_id)
-                    ):
-                        delegation_targets.append(peer.node_id)
+            # 2. Complementar com peers descobertos por capacidade
+            if getattr(profile, "peer_delegation", True) and self.discovery:
+                for cap in getattr(profile, "capabilities", []):
+                    peers = self.discovery.get_peers_by_capability(cap)
+                    for peer in peers:
+                        if (
+                            peer.node_id not in delegation_targets
+                            and getattr(peer, "_reliability_score", 1.0) > 0.7
+                            and self._peer_available(peer.node_id)
+                        ):
+                            delegation_targets.append(peer.node_id)
 
-        fallback_profiles = ["generalist"] if getattr(profile, "profile_id", "generalist") != "generalist" else []
-        return ExecutionPlan(
-            task_id=task.task_id,
-            primary_profile=getattr(profile, "profile_id", "generalist"),
-            fallback_profiles=fallback_profiles,
-            delegation_targets=delegation_targets[:3],
-            requires_multimodal=requires_multimodal,
-            estimated_duration_ms=self._estimate_duration(complexity, requires_multimodal),
-        )
+            fallback_profiles = ["generalist"] if getattr(profile, "profile_id", "generalist") != "generalist" else []
+            return ExecutionPlan(
+                task_id=task.task_id,
+                primary_profile=getattr(profile, "profile_id", "generalist"),
+                fallback_profiles=fallback_profiles,
+                delegation_targets=delegation_targets[:3],
+                requires_multimodal=requires_multimodal,
+                estimated_duration_ms=self._estimate_duration(complexity, requires_multimodal),
+            )
 
     def _estimate_duration(self, complexity: str, multimodal: bool) -> int:
         base = {"simple": 2000, "medium": 8000, "complex": 22000}
