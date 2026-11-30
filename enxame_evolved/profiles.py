@@ -227,20 +227,20 @@ class AgentProfileManager:
         return []
 
     async def _sync_with_available_models(self) -> None:
-            """Sincroniza perfis com modelos disponíveis."""
-            available = set(self._get_available_models())
+        """Sincroniza perfis com modelos disponíveis."""
+        available = set(self._get_available_models())
 
-            if not available:
-                logger.warning("Nenhum modelo disponível no Ollama local. Perfis usarão fallback.")
-                return
+        if not available:
+            logger.warning("Nenhum modelo disponível no Ollama local. Perfis usarão fallback.")
+            return
 
-            for profile in self._profiles.values():
-                # Ajustar preferred_models para disponíveis
-                profile.preferred_models = [m for m in profile.preferred_models if m in available]
-                if not profile.preferred_models and available:
-                    profile.preferred_models = [list(available)[0]]
+        for profile in self._profiles.values():
+            # Ajustar preferred_models para disponíveis
+            profile.preferred_models = [m for m in profile.preferred_models if m in available]
+            if not profile.preferred_models and available:
+                profile.preferred_models = [list(available)[0]]
 
-        async def _load_custom_profiles(self) -> None:
+    async def _load_custom_profiles(self) -> None:
         """Carrega perfis customizados do disco."""
         for profile_file in self._profile_dir.glob("*.json"):
             try:

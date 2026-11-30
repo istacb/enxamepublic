@@ -95,7 +95,7 @@ class DynamicAgentService:
         # externo (ex.: stunnel, WireGuard, ou reverse proxy com wss://).
         # Não há certificados embarcados por design "zero deps" (EIP-0002).
         self.secret = os.getenv('EXP_SHARED_SECRET', 'enxame-dev-secret')
-        self.ollama_url = os.getenv('OLLAMA_URL', 'http://localhost:11434')
+        self.ollama_url = os.getenv('OLLAMA_URL', 'http://127.0.0.1:11434')
         self.model = os.getenv('AGENT_MODEL', None)  # None = seleciona o melhor instalado
         self.heartbeat_interval = float(os.getenv('HEARTBEAT_INTERVAL', '5'))
         self.reconnect_interval = float(os.getenv('RECONNECT_INTERVAL', '2'))

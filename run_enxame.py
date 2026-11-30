@@ -241,8 +241,9 @@ class EnxameLauncher:
     
     def _check_ollama(self) -> None:
         """Verifica se Ollama está disponível."""
+        import os
         import urllib.request
-        ollama_url = self.args.ollama_url or "http://localhost:11434"
+        ollama_url = self.args.ollama_url or os.getenv("OLLAMA_URL") or "http://127.0.0.1:11434"
         try:
             req = urllib.request.Request(f"{ollama_url}/api/tags", method="GET")
             with urllib.request.urlopen(req, timeout=2) as resp:
@@ -251,10 +252,11 @@ class EnxameLauncher:
                     return
         except Exception:
             pass
-        
+
         print("⚠️  Ollama não detectado em " + ollama_url)
         print("   O Enxame funcionará apenas com embeddings locais (modo offline)")
         print("   Para usar modelos LLM, instale Ollama: https://ollama.com")
+        print("   Se o Ollama estiver em outra porta, defina OLLAMA_URL (ex.: set OLLAMA_URL=http://127.0.0.1:11434)")
 
 
 def build_parser() -> argparse.ArgumentParser:
