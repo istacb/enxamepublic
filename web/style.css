@@ -832,8 +832,8 @@ body[data-view="conhecimento"] .canvas-layers {
    ============================================================ */
 
 /* ---- Layout com coluna de conteúdo + abas ---- */
-.content-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.tabpanel { display: flex; flex-direction: column; min-height: 0; flex: 1; overflow-y: auto; }
+.content-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; z-index: var(--z-content); background: var(--bg); }
+.tabpanel { display: flex; flex-direction: column; min-height: 0; flex: 1; overflow-y: auto; background: var(--bg); }
 .tabpanel[hidden] { display: none; }
 
 /* ---- Tab bar ---- */
