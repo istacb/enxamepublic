@@ -506,6 +506,34 @@ body[data-view="conhecimento"] .canvas-layers {
 .model-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .model-size { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-dim); }
 
+/* ---- Modelo ativo no painel lateral ---- */
+.model-item.active {
+  border-color: var(--success);
+  background: var(--success-bg);
+}
+.model-item.active .model-dot {
+  background: var(--success);
+  box-shadow: 0 0 6px var(--success);
+}
+.model-active-badge {
+  font-size: var(--fs-xs);
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  background: var(--success);
+  color: var(--text-on-accent);
+  text-transform: uppercase;
+  font-weight: 700;
+  margin-left: auto;
+}
+.model-item.embedding {
+  opacity: 0.5;
+}
+.model-item.embedding .model-name::after {
+  content: ' (embedding)';
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
 /* Stats Grid */
 .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-2); }
 .sidebar.collapsed .stats-grid { grid-template-columns: 1fr; }

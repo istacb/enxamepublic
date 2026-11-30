@@ -12,6 +12,7 @@ export class NodeStore {
     this._clusterLabel = 'cluster: —';
     this._models = [];
     this._ollamaStatus = 'unknown';
+    this._activeModel = null;
   }
 
   // ---- Nodes ----
@@ -47,6 +48,8 @@ export class NodeStore {
   // ---- Models ----
   get models() { return this._models; }
   set models(val) { this._models = val; this._emit(); }
+  get activeModel() { return this._activeModel; }
+  set activeModel(val) { this._activeModel = val; this._emit(); }
 
   // ---- Ollama ----
   get ollamaStatus() { return this._ollamaStatus; }

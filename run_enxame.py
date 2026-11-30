@@ -299,11 +299,31 @@ Exemplos:
         action="store_true",
         help="Só abre o navegador se o Enxame já estiver rodando (não inicia nada)",
     )
+    parser.add_argument(
+        "--background",
+        action="store_true",
+        help="Windows: roda o Enxame em segundo plano (sem janela de console), ideal para deixar sempre ligado",
+    )
     return parser
 
 
 def main() -> int:
     args = build_parser().parse_args()
+
+    # No Windows, relança o processo em segundo plano (detached) se --background for usado
+    if args.background and platform.system() == "Windows":
+        import subprocess
+        # Remove a flag --background da lista de argumentos para não entrar em loop infinito
+        forwarded = [a for a in sys.argv[1:] if a != "--background"]
+        subprocess.Popen(
+            [sys.executable, __file__, *forwarded],
+            creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
+            close_fds=True,
+        )
+        print("🟢 Enxame iniciado em segundo plano (sem janela de console).")
+        print("   Acesse: http://localhost:8765")
+        print("   Para encerrar, use o Gerenciador de Tarefas ou 'taskkill /f /f /im python.exe'")
+        return 0
 
     launcher = EnxameLauncher(args)
     return launcher.run()

@@ -3,6 +3,7 @@
  */
 import { store } from './store.js';
 import { pauseNode } from './api.js';
+import { saveRuntimeConfig } from './api.js';
 import { getRole } from './bee-roles.js';
 
 export class SidebarController {
@@ -146,7 +147,7 @@ export class SidebarController {
   }
 
   _updateModels() {
-    const { models } = store;
+    const { models, activeModel } = store;
     if (!models.length) {
       this.modelList.innerHTML = '<div class="empty-state">Nenhum modelo Ollama</div>';
       return;
@@ -162,22 +163,39 @@ export class SidebarController {
     };
 
     const nonEmbed = models.filter(m => !m.is_embedding);
-    const best = nonEmbed.length
-      ? nonEmbed.reduce((a, b) => parseSize(a.size_mb) > parseSize(b.size_mb) ? a : b)
-      : null;
 
     this.modelList.innerHTML = models.map(m => {
-      const isBest = best && m.name === best.name;
       const sizeMb = parseSize(m.size_mb);
       const sizeDisplay = sizeMb >= 1024 ? `${(sizeMb / 1024).toFixed(1)} GB` : `${Math.round(sizeMb)} MB`;
+      const isActive = activeModel === m.name;
+      const isEmbedding = m.is_embedding;
+      const activeBadge = isActive ? '<span class="model-active-badge">ativo</span>' : '';
       return `
-        <div class="model-item ${isBest ? 'primary' : ''}" role="listitem">
+        <div class="model-item ${isActive ? 'active' : ''} ${isEmbedding ? 'embedding' : ''}" role="listitem" data-model="${m.name}" aria-pressed="${isActive}">
           <span class="model-dot"></span>
           <span class="model-name">${m.name}</span>
+          ${activeBadge}
           <span class="model-size">${sizeDisplay}</span>
         </div>
       `;
     }).join('');
+
+    // Clique no modelo -> define como ativo (apenas modelos não-embedding)
+    this.modelList.querySelectorAll('.model-item:not(.embedding)').forEach(el => {
+      el.addEventListener('click', async () => {
+        const name = el.dataset.model;
+        if (store.activeModel === name) return;
+        try {
+          await saveRuntimeConfig({ preferred_model: name });
+          store.activeModel = name;
+          this._updateModels();
+          chatController._addMessage(`Modelo alterado para: ${name}`, 'system');
+        } catch (err) {
+          console.error('Erro ao mudar modelo:', err);
+          chatController._addMessage('Erro ao mudar modelo (admin?)', 'system err');
+        }
+      });
+    });
   }
 
   _updateStats() {

@@ -169,6 +169,8 @@ function bindGlobalEvents() {
       if (adminToken) headers['X-Admin-Token'] = adminToken;
       const res = await fetch(api.urlFor('/api/v1/settings'), { method: 'POST', headers, body: JSON.stringify(config) });
       if (res.ok) {
+        const selectedModel = document.getElementById('setting-model').value;
+        if (selectedModel && selectedModel !== 'auto') store.activeModel = selectedModel;
         chatController._addMessage('Configurações salvas', 'system');
         closeSettings();
       } else {
@@ -248,6 +250,12 @@ async function loadInitialData() {
     store.clusterLabel = `cluster: ${alias} · ${(status.agents || []).length} nó${(status.agents || []).length !== 1 ? 's' : ''}`;
     store.models = models.models || [];
     store.ollamaStatus = status.ollama_online === false ? 'none' : (models.models?.length ? 'ok' : 'none');
+
+    // Carrega o modelo ativo do backend para refletir no painel lateral
+    try {
+      const cfg = await api.fetchRuntimeConfig().catch(() => ({}));
+      if (cfg.preferred_model) store.activeModel = cfg.preferred_model;
+    } catch { /* ignore */ }
 
     sidebarController.update();
     updateOllamaStatus(store.ollamaStatus);
