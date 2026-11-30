@@ -248,7 +248,7 @@ async function loadInitialData() {
     // Carrega o modelo ativo do backend para refletir no painel lateral
     try {
       const cfg = await api.fetchRuntimeConfig().catch(() => ({}));
-      if (cfg.preferred_model) store.activeModel = cfg.preferred_model;
+      if (cfg.preferred_model || cfg.model) store.activeModel = cfg.preferred_model || cfg.model;
     } catch { /* ignore */ }
 
     sidebarController.update();
