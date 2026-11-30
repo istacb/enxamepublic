@@ -145,10 +145,13 @@ body {
   z-index: var(--z-content);
 }
 
-/* Canvas layers (fundo da colmeia, atras do conteúdo) */
+/* Canvas layers (area da colmeia ao lado direito, lado a lado com o painel) */
 .canvas-layers {
   position: fixed;
-  inset: 0;
+  top: var(--topbar-h);
+  right: 0;
+  bottom: var(--bottombar-h);
+  width: 340px;
   z-index: var(--z-canvas-bg);
   pointer-events: none;
   overflow: hidden;
@@ -857,7 +860,7 @@ body[data-view="conhecimento"] .canvas-layers {
    ============================================================ */
 
 /* ---- Layout com coluna de conteúdo + abas ---- */
-.content-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; z-index: var(--z-content); background: var(--bg); }
+.content-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; z-index: var(--z-content); background: var(--bg); margin-right: 340px; }
 .tabpanel { display: flex; flex-direction: column; min-height: 0; flex: 1; overflow-y: auto; background: var(--bg); }
 .tabpanel[hidden] { display: none; }
 
