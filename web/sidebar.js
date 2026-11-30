@@ -186,7 +186,7 @@ export class SidebarController {
         const name = el.dataset.model;
         if (store.activeModel === name) return;
         try {
-          await saveRuntimeConfig({ preferred_model: name });
+          await saveRuntimeConfig({ model: name });
           store.activeModel = name;
           this._updateModels();
           chatController._addMessage(`Modelo alterado para: ${name}`, 'system');
