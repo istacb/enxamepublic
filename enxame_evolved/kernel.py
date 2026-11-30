@@ -800,6 +800,27 @@ class EnxameKernel:
             }
             return web.json_response(sem_segredos(raw_cfg))
 
+        async def post_runtime_config(request: Request) -> Response:
+            """Salva a configuração do runtime (usado pelo frontend para trocar modelo)."""
+            if not self._is_admin_authorized(request):
+                return web.json_response({"error": "acesso administrativo negado"}, status=403)
+            data = await request.json()
+            if "offline_mode" in data:
+                self.config.offline_mode = bool(data["offline_mode"])
+            if "allow_web" in data:
+                self.config.allow_web = bool(data["allow_web"])
+            if "confidence_threshold" in data:
+                self.config.confidence_threshold_enxame = max(0.1, min(0.99, float(data["confidence_threshold"])))
+            if "model" in data and data["model"]:
+                self.config.model = str(data["model"])
+            return web.json_response({
+                "ok": True,
+                "offline_mode": self.config.offline_mode,
+                "allow_web": self.config.allow_web,
+                "confidence_threshold": self.config.confidence_threshold_enxame,
+                "model": self.config.model,
+            })
+
         # Registrar rotas STE-100
         self._http_app.router.add_get("/ping", ste_ping)
         self._http_app.router.add_get("/estado", ste_estado)
@@ -849,6 +870,7 @@ class EnxameKernel:
 
         self._http_app.router.add_post("/api/v1/settings", update_runtime_settings)
         self._http_app.router.add_get("/api/v1/config", get_runtime_config)
+        self._http_app.router.add_post("/api/v1/config", post_runtime_config)
 
         # WebSocket em tempo real
         self._http_app.router.add_get("/ws", self._handle_websocket)
