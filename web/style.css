@@ -172,16 +172,6 @@ body {
 #hive-bg { z-index: var(--z-canvas-bg); }
 #hive-fg { z-index: var(--z-canvas-fg); }
 
-/* Views sem animação de fundo */
-.tabpanel.no-canvas-bg ~ .canvas-layers,
-body[data-view="inventario"] .canvas-layers,
-body[data-view="saude"] .canvas-layers,
-body[data-view="memoria"] .canvas-layers,
-body[data-view="conhecimento"] .canvas-layers {
-  opacity: 0;
-  pointer-events: none;
-}
-
 /* ---- Topbar ---- */
 .topbar {
   display: grid;
