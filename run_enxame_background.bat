@@ -2,21 +2,36 @@
 chcp 65001 >nul
 setlocal
 
-:: Diretório deste script
+:: Diretório deste script (funciona mesmo se chamado de outro lugar)
 cd /d "%~dp0"
 
-:: Verifica se o Python está disponível
-where python >nul 2>&1
-if errorlevel 1 (
-    echo [ERRO] Python não encontrado no PATH.
-    echo Instale o Python em https://python.org e tente novamente.
+:: --- Encontra o Python automaticamente (sem depender do PATH) ---
+set PYTHON_EXE=
+
+for %%P in (
+    "%LOCALAPPDATA%\Programs\Python\Python*\python.exe"
+    "C:\Program Files\Python*\python.exe"
+    "C:\Program Files (x86)\Python*\python.exe"
+    "D:\Program Files\Python*\python.exe"
+    "D:\Python*\python.exe"
+) do (
+    if exist "%%P" (
+        set "PYTHON_EXE=%%P"
+        goto :python_found
+    )
+)
+
+:python_found
+if not defined PYTHON_EXE (
+    echo [ERRO] Python não encontrado.
+    echo Verifique se o Python está instalado em https://python.org
     pause
     exit /b 1
 )
 
 :: Inicia o Enxame em segundo plano (sem janela de console visível)
 echo Iniciando Enxame em segundo plano...
-start "Enxame" /b python run_enxame.py --background --no-browser
+start "Enxame" /b "%PYTHON_EXE%" run_enxame.py --background --no-browser
 
 echo.
 echo ========================================
