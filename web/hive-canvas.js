@@ -118,8 +118,8 @@ export class HiveCanvas {
 
   _resize() {
     const dpr = window.devicePixelRatio || 1;
-    const w = Math.max(400, window.innerWidth);
-    const h = Math.max(300, window.innerHeight);
+    const w = Math.max(300, this.bgCanvas.clientWidth);
+    const h = Math.max(250, this.bgCanvas.clientHeight);
 
     for (const canvas of [this.bgCanvas, this.fgCanvas]) {
       canvas.width = w * dpr;
