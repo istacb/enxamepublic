@@ -310,19 +310,35 @@ Exemplos:
 def main() -> int:
     args = build_parser().parse_args()
 
-    # No Windows, relança o processo em segundo plano (detached) se --background for usado
+    # No Windows, relança o processo em segundo plano (detached) se --background for usado.
+    # Preserva TODOS os argumentos (porta, data-dir, modelo, etc.) e nao perde a configuracao.
+    # O processo filho escreve log em enxame_bg.log para diagnostico.
     if args.background and platform.system() == "Windows":
         import subprocess
-        # Remove a flag --background da lista de argumentos para não entrar em loop infinito
+
+        # Remove apenas a flag --background; mantem todos os outros argumentos intactos.
         forwarded = [a for a in sys.argv[1:] if a != "--background"]
-        subprocess.Popen(
-            [sys.executable, __file__, *forwarded],
-            creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
-            close_fds=True,
-        )
+
+        # Log dedicado para diagnostico quando nao ha console visivel.
+        log_path = REPO_ROOT / "enxame_bg.log"
+
+        try:
+            subprocess.Popen(
+                [sys.executable, __file__, *forwarded],
+                creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
+                close_fds=True,
+                stdout=open(log_path, "ab", buffering=0),
+                stderr=subprocess.STDOUT,
+            )
+        except Exception as exc:
+            print(f"❌ Falha ao iniciar Enxame em segundo plano: {exc}")
+            print(f"   Verifique o log: {log_path}")
+            return 1
+
         print("🟢 Enxame iniciado em segundo plano (sem janela de console).")
-        print("   Acesse: http://localhost:8765")
-        print("   Para encerrar, use o Gerenciador de Tarefas ou 'taskkill /f /f /im python.exe'")
+        print(f"   Acesse: http://localhost:{args.port}")
+        print(f"   Log de diagnostico: {log_path}")
+        print("   Para encerrar, use o Gerenciador de Tarefas ou 'taskkill /f /im python.exe'")
         return 0
 
     launcher = EnxameLauncher(args)
