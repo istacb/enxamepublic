@@ -23,8 +23,13 @@ export class SidebarController {
     this.mainGrid = document.querySelector('.main-grid');
     this.overlay = this._createOverlay();
     this.onNodesChanged = null;
+    this.chatController = null;
 
     this._bindEvents();
+  }
+
+  setChatController(controller) {
+    this.chatController = controller;
   }
 
   _createOverlay() {

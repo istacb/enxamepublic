@@ -27,6 +27,7 @@ async function init() {
 
   chatController = new ChatController();
   sidebarController = new SidebarController();
+  sidebarController.setChatController(chatController);
   sidebarController.onNodesChanged = (nodes) => chatController.setTargetNodes(nodes);
   hiveCanvas = new HiveCanvas();
   hiveCanvas.init();
