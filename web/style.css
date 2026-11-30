@@ -145,13 +145,10 @@ body {
   z-index: var(--z-content);
 }
 
-/* Canvas layers (smaller area on the right, behind content) */
+/* Canvas layers (fundo da colmeia, atras do conteúdo) */
 .canvas-layers {
   position: fixed;
-  top: var(--topbar-h);
-  right: 0;
-  bottom: var(--bottombar-h);
-  width: 320px;
+  inset: 0;
   z-index: var(--z-canvas-bg);
   pointer-events: none;
   overflow: hidden;
