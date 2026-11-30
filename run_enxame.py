@@ -29,6 +29,12 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO_ROOT))
 
+# Garante UTF-8 no stdout/stderr no Windows (cp1252 não suporta emojis ⚠️ ✅)
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 # Import after path setup
 from enxame_evolved.kernel import main as kernel_main
 from bees.config import BeeConfig, load_config
