@@ -67,12 +67,6 @@ function switchTab(name) {
     tab?.setAttribute('aria-selected', active);
     if (panel) panel.hidden = !active;
   });
-  // Controla visibilidade do canvas de fundo
-  const canvasLayers = document.querySelector('.canvas-layers');
-  const viewsWithoutCanvas = ['inventario', 'memoria'];
-  if (canvasLayers) {
-    canvasLayers.classList.toggle('hidden', viewsWithoutCanvas.includes(name));
-  }
   document.body.dataset.view = name;
   if (name === 'controle') refreshControlTab();
   if (name === 'galeria') refreshGalleryTab();
