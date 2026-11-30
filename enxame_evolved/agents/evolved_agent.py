@@ -48,6 +48,10 @@ class EvolvedAgent:
         return 4096, None
 
     async def _select_model(self) -> str:
+        cfg = getattr(self.kernel, "config", None)
+        if cfg and getattr(cfg, "model", None):
+            self.model = cfg.model
+            return cfg.model
         if self.model:
             return self.model
         ollama = getattr(self.kernel, "ollama", None)
