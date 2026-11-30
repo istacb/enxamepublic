@@ -5,20 +5,20 @@ setlocal
 :: Diretório deste script
 cd /d "%~dp0"
 
-:: --- Procura o Python automaticamente ---
+:: --- Procura o Python em caminhos conhecidos ---
 set PYTHON_EXE=
 
-for %%P in (
-    "%LOCALAPPDATA%\Programs\Python\Python*\python.exe"
-    "C:\Program Files\Python*\python.exe"
-    "C:\Program Files (x86)\Python*\python.exe"
-    "D:\Program Files\Python*\python.exe"
-    "D:\Python*\python.exe"
-) do if exist "%%P" if not defined PYTHON_EXE set "PYTHON_EXE=%%P"
+if exist "%LOCALAPPDATA%\Programs\Python\Python313\python.exe" set "PYTHON_EXE=%LOCALAPPDATA%\Programs\Python\Python313\python.exe"
+if exist "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" set "PYTHON_EXE=%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
+if exist "%LOCALAPPDATA%\Programs\Python\Python310\python.exe" set "PYTHON_EXE=%LOCALAPPDATA%\Programs\Python\Python310\python.exe"
+if exist "%LOCALAPPDATA%\Programs\Python\Python314\python.exe" set "PYTHON_EXE=%LOCALAPPDATA%\Programs\Python\Python314\python.exe"
 
 if not defined PYTHON_EXE (
     echo [ERRO] Python nao encontrado automaticamente.
-    echo Edite este .bat e defina PYTHON_EXE=Caminho\do\python.exe
+    echo.
+    echo Edite este arquivo (.bat) e defina PYTHON_EXE no topo com o caminho completo.
+    echo Exemplo: set PYTHON_EXE=C:\Users\Istael\AppData\Local\Programs\Python\Python313\python.exe
+    echo.
     pause
     exit /b 1
 )
