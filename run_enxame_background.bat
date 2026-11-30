@@ -35,12 +35,16 @@ echo [OK] Python: %PYTHON_EXE%
 echo Iniciando Enxame em segundo plano...
 start "" /b "%PYTHON_EXE%" run_enxame.py --background --no-browser
 
+echo Aguardando o servidor subir (pode levar alguns segundos em primeira execucao)...
+timeout /t 8 /nobreak >nul
+
 echo.
 echo ========================================
 echo   ENXAME rodando em segundo plano
 echo ========================================
 echo Acesse: http://localhost:8765
 echo.
+echo Se a pagina nao carregar, aguarde mais alguns segundos e atualize (F5).
 echo Para encerrar: Gerenciador de Tarefas -> finalizar python.exe
 echo.
 pause
