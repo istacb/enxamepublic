@@ -784,6 +784,22 @@ class EnxameKernel:
                 "model": self.config.model,
             })
 
+        async def get_runtime_config(request: Request) -> Response:
+            """Retorna a configuração atual do runtime (para o frontend ler o modelo ativo)."""
+            raw_cfg = {
+                "node_id": self.node_id,
+                "host": self.config.host,
+                "port": self.config.port,
+                "offline_mode": self.config.offline_mode,
+                "allow_web": self.config.allow_web,
+                "model": self.config.model,
+                "confidence_threshold_enxame": self.config.confidence_threshold_enxame,
+                "hardware_tier": self.hardware_profile.tier,
+                "recommended_num_ctx": self.hardware_profile.recommended_num_ctx,
+                "recommended_threads": self.hardware_profile.recommended_threads,
+            }
+            return web.json_response(sem_segredos(raw_cfg))
+
         # Registrar rotas STE-100
         self._http_app.router.add_get("/ping", ste_ping)
         self._http_app.router.add_get("/estado", ste_estado)
@@ -832,6 +848,7 @@ class EnxameKernel:
         self._http_app.router.add_delete("/api/v1/images/{job_id}", images_delete)
 
         self._http_app.router.add_post("/api/v1/settings", update_runtime_settings)
+        self._http_app.router.add_get("/api/v1/config", get_runtime_config)
 
         # WebSocket em tempo real
         self._http_app.router.add_get("/ws", self._handle_websocket)
