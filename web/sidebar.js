@@ -192,7 +192,16 @@ export class SidebarController {
         const name = el.dataset.model;
         if (store.activeModel === name) return;
         try {
-          await saveRuntimeConfig({ preferred_model: name });
+          const adminToken = localStorage.getItem('enxame_admin_token') || '';
+          const headers = { 'Content-Type': 'application/json' };
+          if (adminToken) headers['X-Admin-Token'] = adminToken;
+          const res = await fetch(api.urlFor('/api/v1/config'), {
+            method: 'POST', headers, body: JSON.stringify({ model: name })
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error || `HTTP ${res.status}`);
+          }
           store.activeModel = name;
           this._updateModels();
           this.chatController._addMessage(`Modelo alterado para: ${name}`, 'system');
