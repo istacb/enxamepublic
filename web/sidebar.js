@@ -3,7 +3,7 @@
  */
 import { store } from './store.js';
 import { pauseNode } from './api.js';
-import { saveRuntimeConfig } from './api.js';
+import { api } from './api.js';
 import { getRole } from './bee-roles.js';
 
 export class SidebarController {
@@ -191,6 +191,10 @@ export class SidebarController {
       el.addEventListener('click', async () => {
         const name = el.dataset.model;
         if (store.activeModel === name) return;
+        if (!this.chatController) {
+          console.warn('chatController not ready yet');
+          return;
+        }
         try {
           const adminToken = localStorage.getItem('enxame_admin_token') || '';
           const headers = { 'Content-Type': 'application/json' };
