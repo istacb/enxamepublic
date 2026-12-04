@@ -33,14 +33,14 @@ if not defined PYTHON_EXE (
 :iniciar
 echo [OK] Python: %PYTHON_EXE%
 echo Iniciando Enxame em segundo plano...
-start "" /b "%PYTHON_EXE%" run_enxame.py --background
+"%PYTHON_EXE%" run_enxame.py --background
 
 echo.
 echo ========================================
 echo   ENXAME rodando em segundo plano
 echo ========================================
-echo O navegador deve abrir automaticamente em http://localhost:8765
-echo Se nao abrir, aguarde alguns segundos e acesse manualmente.
+echo Acesse: http://localhost:8765
+echo Log de diagnostico: enxame_bg.log
 echo Para encerrar: Gerenciador de Tarefas -> finalizar python.exe
 echo.
 pause
