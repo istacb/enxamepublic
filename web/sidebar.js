@@ -195,24 +195,38 @@ export class SidebarController {
           console.warn('chatController not ready yet');
           return;
         }
-        try {
-          const adminToken = localStorage.getItem('enxame_admin_token') || '';
-          const headers = { 'Content-Type': 'application/json' };
-          if (adminToken) headers['X-Admin-Token'] = adminToken;
-          const res = await fetch(api.urlFor('/api/v1/config'), {
-            method: 'POST', headers, body: JSON.stringify({ model: name })
+        const adminToken = localStorage.getItem('enxame_admin_token') || '';
+        const baseHeaders = { 'Content-Type': 'application/json' };
+        if (adminToken) baseHeaders['X-Admin-Token'] = adminToken;
+
+        async function trySet(endpoint) {
+          const res = await fetch(api.urlFor(endpoint), {
+            method: 'POST', headers: baseHeaders, body: JSON.stringify({ model: name })
           });
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             throw new Error(err.error || `HTTP ${res.status}`);
           }
-          store.activeModel = name;
-          this._updateModels();
-          this.chatController._addMessage(`Modelo alterado para: ${name}`, 'system');
-        } catch (err) {
-          console.error('Erro ao mudar modelo:', err);
-          this.chatController._addMessage('Erro ao mudar modelo (admin?)', 'system err');
+          return res;
         }
+
+        try {
+          // Tenta a rota de configuração do runtime primeiro
+          await trySet('/api/v1/config');
+        } catch (err1) {
+          // Fallback: rota usada pelo modal de configurações
+          try {
+            await trySet('/api/v1/settings');
+          } catch (err2) {
+            console.error('Erro ao mudar modelo:', err2);
+            this.chatController._addMessage('Erro ao mudar modelo (verifique se o servidor está atualizado)', 'system err');
+            return;
+          }
+        }
+
+        store.activeModel = name;
+        this._updateModels();
+        this.chatController._addMessage(`Modelo alterado para: ${name}`, 'system');
       });
     });
   }
