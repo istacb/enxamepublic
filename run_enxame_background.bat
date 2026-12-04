@@ -32,8 +32,8 @@ if not defined PYTHON_EXE (
 
 :iniciar
 echo [OK] Python: %PYTHON_EXE%
-echo Iniciando Enxame em segundo plano...
-"%PYTHON_EXE%" run_enxame.py --background
+echo Iniciando Enxame em segundo plano na porta 8765...
+"%PYTHON_EXE%" run_enxame.py --background --port 8765
 
 echo.
 echo ========================================
@@ -43,4 +43,3 @@ echo Acesse: http://localhost:8765
 echo Log de diagnostico: enxame_bg.log
 echo Para encerrar: Gerenciador de Tarefas -> finalizar python.exe
 echo.
-pause
