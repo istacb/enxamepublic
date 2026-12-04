@@ -483,8 +483,11 @@ body {
   border-radius: var(--radius-md);
   font-size: var(--fs-sm);
   transition: all var(--transition-fast);
+  cursor: pointer;
 }
 .model-item:hover { border-color: var(--border-bright); }
+.model-item:not(.embedding):active { background: var(--bg-hover); }
+.model-item.embedding { cursor: default; }
 .model-item.primary { border-color: var(--success); background: var(--success-bg); }
 .model-dot {
   width: 8px;

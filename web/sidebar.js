@@ -175,8 +175,9 @@ export class SidebarController {
       const isActive = activeModel === m.name;
       const isEmbedding = m.is_embedding;
       const activeBadge = isActive ? '<span class="model-active-badge">ativo</span>' : '';
+      const title = isEmbedding ? 'Modelo de embedding (não selecionável)' : 'Clique para definir como modelo ativo';
       return `
-        <div class="model-item ${isActive ? 'active' : ''} ${isEmbedding ? 'embedding' : ''}" role="listitem" data-model="${m.name}" aria-pressed="${isActive}">
+        <div class="model-item ${isActive ? 'active' : ''} ${isEmbedding ? 'embedding' : ''}" role="listitem" data-model="${m.name}" aria-pressed="${isActive}" title="${title}">
           <span class="model-dot"></span>
           <span class="model-name">${m.name}</span>
           ${activeBadge}
@@ -191,13 +192,13 @@ export class SidebarController {
         const name = el.dataset.model;
         if (store.activeModel === name) return;
         try {
-          await saveRuntimeConfig({ model: name });
+          await saveRuntimeConfig({ preferred_model: name });
           store.activeModel = name;
           this._updateModels();
-          chatController._addMessage(`Modelo alterado para: ${name}`, 'system');
+          this.chatController._addMessage(`Modelo alterado para: ${name}`, 'system');
         } catch (err) {
           console.error('Erro ao mudar modelo:', err);
-          chatController._addMessage('Erro ao mudar modelo (admin?)', 'system err');
+          this.chatController._addMessage('Erro ao mudar modelo (admin?)', 'system err');
         }
       });
     });
